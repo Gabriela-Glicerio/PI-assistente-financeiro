@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torre de controle de liquidez e capital – Ambev</title>
+<style>
+:root{--bg:#f2f4f7;--surf:#fff;--ink:#14213d;--mute:#5b6679;--line:#d9dee7;--acc:#b8860b;--ok:#1e7f4f;--bad:#b3261e;--chart:#14213d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1624;--surf:#18223a;--ink:#e8ecf4;--mute:#9aa6bd;--line:#2b3650;--acc:#e0b13a;--ok:#4cc38a;--bad:#ff7b72;--chart:#e8ecf4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1624;--surf:#18223a;--ink:#e8ecf4;--mute:#9aa6bd;--line:#2b3650;--acc:#e0b13a;--ok:#4cc38a;--bad:#ff7b72;--chart:#e8ecf4;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mute);max-width:70ch;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h2{font-size:1.05rem;margin:0 0 12px}
+.ctl{margin-bottom:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;color:var(--mute);margin-bottom:2px}
+.ctl label b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi span{display:block;font-size:.8rem;color:var(--mute)}
+.kpi strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+.chart{overflow-x:auto}
+svg{display:block;width:100%;min-width:520px;height:auto}
+svg text{fill:var(--mute);font-size:11px}
+.note{font-size:.88rem;color:var(--mute);margin:10px 0 0}
+.rec{border-left:4px solid var(--acc);background:var(--bg);padding:10px 12px;margin:12px 0 0;border-radius:0 8px 8px 0;font-size:.93rem}
+button{font:inherit;background:var(--ink);color:var(--surf);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;margin-top:8px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+.stack>.box+.box{margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Torre de controle de liquidez e capital</h1>
+<p class="sub">Protótipo para o PI de Assistente Financeiro. Parte do balanço individual da Ambev em 2025 (R$ milhões) e deixa você testar o calendário de dividendos, fornecedores e recompra. As premissas semanais são ilustrativas, não uma previsão da empresa.</p>
+<div class="grid">
+<div class="box" id="ctls">
+<h2>Premissas</h2>
+<div class="ctl"><label>Dividendos recebidos das controladas <b id="v_divRec"></b></label><input type="range" id="divRec" min="0" max="8000" step="100" value="3000"></div>
+<div class="ctl"><label>Semana do recebimento <b id="v_semRec"></b></label><input type="range" id="semRec" min="1" max="13" value="8"></div>
+<div class="ctl"><label>Dividendos e JCP aos acionistas <b id="v_divPag"></b></label><input type="range" id="divPag" min="0" max="8000" step="100" value="4489"></div>
+<div class="ctl"><label>Semana do pagamento <b id="v_semPag"></b></label><input type="range" id="semPag" min="1" max="13" value="5"></div>
+<div class="ctl"><label>Recompra de ações (13 semanas) <b id="v_rec"></b></label><input type="range" id="rec" min="0" max="3000" step="100" value="0"></div>
+<div class="ctl"><label>Prazo extra com fornecedores <b id="v_prazo"></b></label><input type="range" id="prazo" min="0" max="30" step="1" value="0"></div>
+<div class="ctl"><label>Tributos a recuperar compensados <b id="v_trib"></b></label><input type="range" id="trib" min="0" max="2500" step="100" value="0"></div>
+<div class="ctl"><label>Choque cambial no PL <b id="v_fx"></b></label><input type="range" id="fx" min="-9000" max="9000" step="500" value="0"></div>
+<div class="ctl"><label>Piso de alerta da liquidez imediata <b id="v_piso"></b></label><input type="range" id="piso" min="0.05" max="0.4" step="0.01" value="0.2"></div>
+<p class="note">Base 2025: caixa R$ 5,29 bi · passivo circulante R$ 30,92 bi · fornecedores R$ 13,82 bi · dividendos e JCP a pagar R$ 4,49 bi.</p>
+</div>
+<div class="stack">
+<div class="box">
+<h2>Projeção de caixa em 13 semanas</h2>
+<div class="kpis" id="k1"></div>
+<div class="chart"><svg id="ch" viewBox="0 0 640 260" role="img" aria-label="Projeção semanal de caixa"></svg></div>
+<div class="rec" id="advice"></div>
+<button id="opt">Aplicar a melhor semana de pagamento</button>
+</div>
+<div class="box">
+<h2>Simulador de destinação do patrimônio líquido</h2>
+<div class="kpis" id="k2"></div>
+<table id="tb"></table>
+<p class="note" id="n2"></p>
+</div>
+</div>
+</div>
+</div>
+<script>
+(function(){
+var B={caixa:5290,pc:30918,lucro:15503,pl:87914,ap:113760,ipl:1.294};
+var wk={rec:45252/52,cost:26135/52,opex:(8316+3549)/52,fin:4998/52,forn:26135/52};
+var net=wk.rec-wk.cost-wk.opex-wk.fin;
+var $=function(i){return document.getElementById(i)};
+var ids=['divRec','semRec','divPag','semPag','rec','prazo','trib','fx','piso'];
+function f0(n){return Math.round(n).toLocaleString('pt-BR')}
+function bi(n){return 'R$ '+(n/1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' bi'}
+function pct(n){return (n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}
+function val(i){return parseFloat($(i).value)}
+function sim(p){
+  var cash=B.caixa,pc=B.pc,out=[];
+  for(var t=1;t<=13;t++){
+    cash+=net;
+    if(t===1)cash+=wk.forn*p.prazo/7;
+    if(t===p.semRec)cash+=p.divRec;
+    if(t===p.semPag){cash-=p.divPag;pc-=p.divPag}
+    cash+=p.trib/13-p.rec/13;
+    out.push({t:t,cash:cash,li:cash/pc});
+  }
+  return out;
+}
+function params(){var p={};ids.forEach(function(i){p[i]=val(i)});p.divRec=p.divRec;p.semRec=p.semRec;p.semPag=p.semPag;return p}
+function draw(s,piso){
+  var W=640,H=260,L=48,R=12,T=14,Bm=30,max=0,min=0;
+  s.forEach(function(d){max=Math.max(max,d.cash);min=Math.min(min,d.cash)});
+  max=Math.ceil(max/2000)*2000;min=Math.floor(min/2000)*2000;
+  var x=function(t){return L+(t-1)*(W-L-R)/12},y=function(v){return T+(max-v)*(H-T-Bm)/(max-min)};
+  var h='',g;
+  for(g=min;g<=max;g+=2000){h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y(g)+4)+'" text-anchor="end">'+(g/1000)+'</text>'}
+  h+='<text x="4" y="10">R$ bi</text>';
+  var lim=piso*B.pc;
+  h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(lim)+'" y2="'+y(lim)+'" stroke="var(--bad)" stroke-dasharray="5 4"/><text x="'+(W-R)+'" y="'+(y(lim)-4)+'" text-anchor="end" style="fill:var(--bad)">piso de alerta (aprox.)</text>';
+  var pts=s.map(function(d){return x(d.t)+','+y(d.cash)}).join(' ');
+  h+='<polyline points="'+pts+'" fill="none" stroke="var(--chart)" stroke-width="2"/>';
+  s.forEach(function(d){
+    var bad=d.li<piso;
+    h+='<circle cx="'+x(d.t)+'" cy="'+y(d.cash)+'" r="'+(bad?5:3.5)+'" fill="'+(bad?'var(--bad)':'var(--chart)')+'"/>';
+    h+='<text x="'+x(d.t)+'" y="'+(H-10)+'" text-anchor="middle">S'+d.t+'</text>';
+  });
+  $('ch').innerHTML=h;
+}
+function bestWeek(p){
+  var best=p.semPag,bm=-1e9;
+  for(var w=1;w<=13;w++){var q=Object.assign({},p,{semPag:w});var m=Math.min.apply(null,sim(q).map(function(d){return d.li}));if(m>bm+1e-9){bm=m;best=w}}
+  return {w:best,li:bm};
+}
+function update(){
+  var p=params();
+  $('v_divRec').textContent=bi(p.divRec);$('v_semRec').textContent='S'+p.semRec;
+  $('v_divPag').textContent=bi(p.divPag);$('v_semPag').textContent='S'+p.semPag;
+  $('v_rec').textContent=bi(p.rec);$('v_prazo').textContent=p.prazo+' dias';
+  $('v_trib').textContent=bi(p.trib);$('v_fx').textContent=(p.fx>0?'+':'')+bi(p.fx);
+  $('v_piso').textContent=p.piso.toLocaleString('pt-BR',{minimumFractionDigits:2});
+  var s=sim(p),mn=s[0];
+  s.forEach(function(d){if(d.cash<mn.cash)mn=d});
+  var below=s.filter(function(d){return d.li<p.piso}).length,last=s[12];
+  $('k1').innerHTML=
+   '<div class="kpi"><span>Menor caixa projetado</span><strong class="'+(mn.li<p.piso?'bad':'ok')+'">'+bi(mn.cash)+'</strong><span>semana '+mn.t+'</span></div>'+
+   '<div class="kpi"><span>Liquidez imediata mínima</span><strong class="'+(mn.li<p.piso?'bad':'ok')+'">'+mn.li.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong><span>base 2025: 0,17</span></div>'+
+   '<div class="kpi"><span>Semanas abaixo do piso</span><strong class="'+(below?'bad':'ok')+'">'+below+' de 13</strong></div>'+
+   '<div class="kpi"><span>Caixa na semana 13</span><strong>'+bi(last.cash)+'</strong></div>';
+  draw(s,p.piso);
+  var bw=bestWeek(p);
+  $('advice').textContent=bw.w===p.semPag
+    ? 'O calendário atual já é o que mais protege a liquidez dentro das premissas: mínimo de '+bw.li.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'.'
+    : 'Sugestão do otimizador: pagar dividendos e JCP na semana '+bw.w+' elevaria a liquidez imediata mínima de '+mn.li.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' para '+bw.li.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+', sem mudar o valor pago.';
+  $('opt').dataset.w=bw.w;
+  // PL
+  var pay=p.divPag+p.rec,ret=B.lucro-pay,plf=B.pl+ret+p.fx,ipl=B.ap/plf,adj=p.divRec/B.pc;
+  var rows=[['Patrimônio líquido 2025',B.pl],['+ Lucro líquido (igual a 2025)',B.lucro],['− Dividendos e JCP',-p.divPag],['− Recompra de ações',-p.rec],['± Choque cambial',p.fx],['= PL projetado',plf]];
+  $('tb').innerHTML=rows.map(function(r,i){return '<tr'+(i===5?' style="font-weight:700"':'')+'><td>'+r[0]+'</td><td>'+f0(r[1])+'</td></tr>'}).join('');
+  $('k2').innerHTML=
+   '<div class="kpi"><span>Imobilização do PL</span><strong class="'+(ipl>B.ipl?'bad':'ok')+'">'+pct(ipl)+'</strong><span>base 2025: 129,4%</span></div>'+
+   '<div class="kpi"><span>Retenção do lucro</span><strong>'+pct(ret/B.lucro)+'</strong></div>'+
+   '<div class="kpi"><span>Dividendos recebidos ÷ passivo circulante</span><strong>'+adj.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong><span>indicador ajustado proposto</span></div>';
+  $('n2').textContent='O ativo permanente fica fixo em R$ 113,76 bi. Reter mais lucro reduz a imobilização, mas o caixa só melhora se os dividendos das controladas subirem na mesma proporção. Valores em R$ milhões.';
+}
+ids.forEach(function(i){$(i).addEventListener('input',update)});
+$('opt').addEventListener('click',function(){$('semPag').value=this.dataset.w;update()});
+update();
+})();
+</script>
+</body>
+</html>
